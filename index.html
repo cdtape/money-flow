@@ -64,7 +64,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
  <div style="display:flex;gap:6px"><button type="button" class="primary" id="bannerDl" data-ru="Сохранить">Save</button><button type="button" id="bannerClose" aria-label="Close">✕</button></div>
 </div>
 <section><details id="menu"><summary style="cursor:pointer;font-weight:800" data-ru="⚙️ Меню: копии и настройки">⚙️ Menu: backup and settings</summary>
-<h2 data-ru="Начальный баланс по счетам" style="margin-top:14px">Initial balance by account</h2>
+<h2 data-ru="Начальный баланс и валюта счетов" style="margin-top:14px">Initial balance by account</h2>
 <div class="mute" style="margin-bottom:8px" data-ru="Деньги, которые уже были на счетах до начала учёта. Не учитываются в доходах, расходах и бюджете.">Money already on your accounts before tracking started. Not counted in income, expenses, or budget.</div>
 <div id="initList"></div>
 <button id="saveInit" style="margin-top:4px" data-ru="Сохранить начальный баланс">Save initial balance</button>
@@ -153,7 +153,7 @@ const $=id=>document.getElementById(id);
 const DEFAULT_RATES={'₽':1,Br:28,'$':90,'€':98,'£':114};
 const CUR_NAMES={Br:'BYN','$':'USD','€':'EUR','£':'GBP'};
 const CATS={out:[['Food','Еда',['Groceries','Cafes and restaurants']],['Housing','Жильё',['Rent or mortgage','Utilities','Phone and internet','Household supplies','Repairs','Furniture and appliances']],['Transport','Транспорт',['Public transport','Taxi','Fuel','Car service']],['Personal','Личное',['Clothes','Shoes','Beauty and care','Pharmacy','Doctors','Sport']],['Leisure','Досуг',['Entertainment','Subscriptions','Travel','Hobbies']],['Family and other','Семья и прочее',['Kids','Pets','Education','Gifts','Loans','Other']]],in:['Salary','Bonus','Freelance','Sale','Interest','Refund','Gift','Other']};
-let items=[],conf={cur:'₽',budget:0,init:{},rates:{...DEFAULT_RATES},catBudgets:{}},view=new Date(),editing=null,base=null,db=null,catFilter='',lastDeleted=null,toastTimer=null;
+let items=[],conf={cur:'₽',budget:0,init:{},rates:{...DEFAULT_RATES},catBudgets:{},accCurs:{}},view=new Date(),editing=null,base=null,db=null,catFilter='',lastDeleted=null,toastTimer=null;
 view.setDate(1);
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const ymd=d=>ym(d)+'-'+String(d.getDate()).padStart(2,'0');
@@ -216,6 +216,8 @@ function fillCbCats(){
 const accounts=()=>[...new Set(['Cash','Card',...(conf.accs||[]),...Object.keys(conf.init||{}),...items.flatMap(x=>[x.acc,x.to]).filter(Boolean)])];
 const initOf=a=>{const v=conf.init&&conf.init[a];return Number.isFinite(+v)?+v:0};
 const totalInit=()=>accounts().reduce((s,a)=>s+Math.round(initOf(a)*100),0)/100;
+const accCurOf=a=>(conf.accCurs&&conf.accCurs[a])||'₽';
+const moneyInCur=(n,c)=>{const v=(c==='₽'?n:n/rateOf(c));return(v<0?'−':'')+Math.abs(v).toLocaleString(loc(),{maximumFractionDigits:2})+' '+c};
 
 function renderRates(){
  if(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.rateCur!=null)return;
@@ -268,6 +270,7 @@ function renderQuickChips(){
    if(![...$('cat').options].some(o=>o.value===x.cat))$('cat').append(opt(x.cat));
    $('cat').value=x.cat;
    $('acc').value=x.acc||'Cash';
+   $('entryCur').value=accCurOf($('acc').value);
    labels();
    $('amt').focus();
   };
@@ -300,25 +303,45 @@ function renderOwn(){
  if(accs.includes(fAccVal))$('fAcc').value=fAccVal;
  $('accs').replaceChildren(...accs.map(a=>{
   const initVal=initOf(a);
-  const c=Math.round(initVal*100)+items.reduce((n,x)=>{const v=Math.round(x.amt*100),from=(x.acc||'Cash')===a;if(x.type==='in')return n+(from?v:0);if(from)n-=v;return x.type==='move'&&x.to===a?n+v:n},0);
+  const ac=accCurOf(a);
+  const balRub=Math.round(initVal*100)+items.reduce((n,x)=>{const v=Math.round(x.amt*100),from=(x.acc||'Cash')===a;if(x.type==='in')return n+(from?v:0);if(from)n-=v;return x.type==='move'&&x.to===a?n+v:n},0);
   const d=el('div','row item');
   const left=el('div','');
-  left.append(el('span','',C(a)));
-  if(initVal!==0)left.append(el('div','mute',L('Initial: ','Нач.: ')+money(initVal)));
-  d.append(left,el('b','',money(c/100)));
+  left.append(el('span','',C(a)+(ac!=='₽'?' ('+ac+')':'')));
+  if(initVal!==0)left.append(el('div','mute',L('Initial: ','Нач.: ')+moneyInCur(initVal,ac)));
+  const right=el('div','');
+  right.style.textAlign='right';
+  right.append(el('b','',moneyInCur(balRub/100,ac)));
+  if(ac!==(conf.cur||'₽')){
+   right.append(el('div','mute','≈ '+money(balRub/100)));
+  }
+  d.append(left,right);
   return d;
  }));
  if(!$('initList').contains(document.activeElement)){
   $('initList').replaceChildren(...accs.map(a=>{
    const row=el('div','init-row');
    const lbl=el('span','',C(a));
+   lbl.style.flex='1';
+   const sel=el('select');
+   sel.style.padding='6px 4px';
+   sel.style.width='64px';
+   sel.dataset.accCur=a;
+   sel.ariaLabel=L('Account currency','Валюта счёта');
+   ['₽','Br','$','€','£'].forEach(c=>{const o=el('option','',c);o.value=c;sel.append(o)});
+   sel.value=accCurOf(a);
+   sel.onchange=()=>{
+    if($('budget').disabled)return;
+    const nextAccCurs={...(conf.accCurs||{}),[a]:sel.value};
+    put('settings',{...conf,accCurs:nextAccCurs});
+   };
    const inp=el('input');
    inp.type='number';inp.step='0.01';inp.inputMode='decimal';
    inp.dataset.acc=a;
    inp.placeholder='0';
    const v=initOf(a);
    inp.value=v!==0?v:'';
-   row.append(lbl,inp);
+   row.append(lbl,sel,inp);
    return row;
   }));
  }
@@ -587,6 +610,7 @@ $('f').onsubmit=async e=>{e.preventDefault();
 };
 $('mBars').onclick=()=>setMode('bars');$('mWave').onclick=()=>setMode('wave');
 $('type').onchange=fillCats;
+$('acc').onchange=()=>{$('entryCur').value=accCurOf($('acc').value)};
 $('more').onclick=()=>{const d=$('name').closest('details');d.open=true;$('name').scrollIntoView({block:'center'});$('name').focus()};
 $('add').onclick=async()=>{const n=$('name').value.replace(/[,"]/g,' ').trim();if(n&&await setOwn($('kind').value,a=>a.includes(n)?a:[...a,n]))$('name').value=''};$('q').oninput=render;
 $('prev').onclick=()=>{view.setMonth(view.getMonth()-1);render()};
@@ -613,7 +637,7 @@ $('updRates').onclick=async()=>{
 const csvText=()=>[
  'date,type,category,amount,note,account,to',
  ...items.map(x=>[x.date,{in:'income',out:'expense',move:'transfer'}[x.type],x.cat,x.amt,'"'+x.note.replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"',x.acc||'Cash',x.to||''].join(',')),
- '#SETTINGS:'+JSON.stringify({cur:conf.cur||'₽',budget:conf.budget||0,init:conf.init||{},rates:{...DEFAULT_RATES,...(conf.rates||{})},catBudgets:conf.catBudgets||{},accs:conf.accs||[],cats:conf.cats||{out:[],in:[]}})
+ '#SETTINGS:'+JSON.stringify({cur:conf.cur||'₽',budget:conf.budget||0,init:conf.init||{},rates:{...DEFAULT_RATES,...(conf.rates||{})},catBudgets:conf.catBudgets||{},accCurs:conf.accCurs||{},accs:conf.accs||[],cats:conf.cats||{out:[],in:[]}})
 ].join('\n');
 $('csv').onclick=async()=>{
  const o=$('out');o.value=csvText();o.hidden=false;o.select();
@@ -646,6 +670,7 @@ $('imp').onclick=async()=>{
       init:(parsed.init&&typeof parsed.init==='object')?parsed.init:(conf.init||{}),
       rates:(parsed.rates&&typeof parsed.rates==='object')?{...DEFAULT_RATES,...parsed.rates}:{...DEFAULT_RATES,...(conf.rates||{})},
       catBudgets:(parsed.catBudgets&&typeof parsed.catBudgets==='object')?parsed.catBudgets:(conf.catBudgets||{}),
+      accCurs:(parsed.accCurs&&typeof parsed.accCurs==='object')?parsed.accCurs:(conf.accCurs||{}),
       accs:Array.isArray(parsed.accs)?[...new Set([...(conf.accs||[]),...parsed.accs.filter(a=>typeof a==='string'&&a.trim())])]:(conf.accs||[]),
       cats:{
        out:Array.isArray(parsed.cats&&parsed.cats.out)?[...new Set([...((conf.cats&&conf.cats.out)||[]),...parsed.cats.out.filter(c=>typeof c==='string'&&c.trim())])]:((conf.cats&&conf.cats.out)||[]),
@@ -671,7 +696,7 @@ $('imp').onclick=async()=>{
  $('impMsg').textContent=L(`Added ${added}, already there ${skipped}, unreadable ${bad}.`,`Добавлено: ${added}, уже были: ${skipped}, не прочитано: ${bad}.`)+sNote;
 };
 function ready(){$('save').disabled=$('budget').disabled=false;labels()}
-function local(){db=null;try{const s=JSON.parse(localStorage.getItem('flow'));if(s){items=s.items||[];conf={cur:'₽',budget:0,init:{},rates:{...DEFAULT_RATES},catBudgets:{},...(s.conf||{})}}}catch(e){}$('msg').textContent=L('Entries are saved in this browser only.','Записи сохраняются только в этом браузере.');ready();render()}
+function local(){db=null;try{const s=JSON.parse(localStorage.getItem('flow'));if(s){items=s.items||[];conf={cur:'₽',budget:0,init:{},rates:{...DEFAULT_RATES},catBudgets:{},accCurs:{},...(s.conf||{})}}}catch(e){}$('msg').textContent=L('Entries are saved in this browser only.','Записи сохраняются только в этом браузере.');ready();render()}
 $('theme').value=pref('flowTheme','');setTheme($('theme').value);$('lang').value=lang;
 $('theme').onchange=()=>{setTheme($('theme').value);keep('flowTheme',$('theme').value)};
 $('lang').onchange=()=>{lang=$('lang').value;keep('flowLang',lang);applyLang();render()};
@@ -685,7 +710,7 @@ $('date').value=today();applyLang();render();
   const timer=setTimeout(()=>$('msg').textContent=L('Still loading. Check your connection.','Всё ещё загружается. Проверьте связь.'),10000);
   db.collection(base).onSnapshot(s=>{
    clearTimeout(timer);
-   items=[];s.docs.forEach(x=>{if(x.id==='settings')conf={cur:'₽',budget:0,init:{},rates:{...DEFAULT_RATES},catBudgets:{},...x.data()};else items.push({...x.data(),id:x.id})});
+   items=[];s.docs.forEach(x=>{if(x.id==='settings')conf={cur:'₽',budget:0,init:{},rates:{...DEFAULT_RATES},catBudgets:{},accCurs:{},...x.data()};else items.push({...x.data(),id:x.id})});
    if(!s.metadata||!s.metadata.fromCache)ready();
    render();
   },()=>{clearTimeout(timer);$('msg').textContent=L('Could not load your entries. Reopen the page to retry.','Не удалось загрузить записи. Откройте страницу заново.')});
