@@ -47,6 +47,22 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
 .link-btn{background:transparent;border:0;color:var(--acc);padding:4px 6px;font-size:13px;font-weight:600}
 </style></head><body><main>
 <div class="row"><h1>Money Flow</h1></div>
+<section><h2 id="formTitle" data-ru="Новая запись">Add an entry</h2>
+ <form id="f">
+  <select id="type"><option value="out" data-ru="Расход">Expense</option><option value="in" data-ru="Доход">Income</option><option value="move" data-ru="Перевод между счетами">Transfer</option></select>
+  <input id="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="Amount" data-ru-ph="Сумма" required>
+  <select id="cat"></select>
+  <input id="date" type="date" required>
+  <input id="rate" class="wide" inputmode="decimal" hidden><input id="amt2" class="wide" inputmode="decimal" hidden>
+  <select id="acc" class="wide" aria-label="Account"></select><select id="to" class="wide" aria-label="To account" hidden></select>
+  <input id="note" class="wide" placeholder="Note (optional)" data-ru-ph="Заметка (необязательно)" maxlength="80">
+  <div class="form-actions">
+   <button class="primary" id="save" disabled data-ru="Загрузка…">Loading…</button>
+   <button type="button" id="cancelEdit" hidden data-ru="Отмена">Cancel</button>
+  </div>
+ </form>
+ <div class="mute" id="msg" role="status"></div><button id="more" type="button" data-ru="+ Своя категория или счёт">+ Add category or account</button>
+</section>
 <section>
  <h2 id="chartTitle" data-ru="Общий баланс">Total balance</h2>
  <div class="periods" id="periods" role="tablist" aria-label="Period selector">
@@ -70,22 +86,6 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
  <div class="row"><b class="in" id="inc"></b><b class="out" id="exp"></b></div>
  <div class="mute" id="all" style="margin-top:4px"></div>
 </section>
-<section><h2 id="formTitle" data-ru="Новая запись">Add an entry</h2>
- <form id="f">
-  <select id="type"><option value="out" data-ru="Расход">Expense</option><option value="in" data-ru="Доход">Income</option><option value="move" data-ru="Перевод между счетами">Transfer</option></select>
-  <input id="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="Amount" data-ru-ph="Сумма" required>
-  <select id="cat"></select>
-  <input id="date" type="date" required>
-  <input id="rate" class="wide" inputmode="decimal" hidden><input id="amt2" class="wide" inputmode="decimal" hidden>
-  <select id="acc" class="wide" aria-label="Account"></select><select id="to" class="wide" aria-label="To account" hidden></select>
-  <input id="note" class="wide" placeholder="Note (optional)" data-ru-ph="Заметка (необязательно)" maxlength="80">
-  <div class="form-actions">
-   <button class="primary" id="save" disabled data-ru="Загрузка…">Loading…</button>
-   <button type="button" id="cancelEdit" hidden data-ru="Отмена">Cancel</button>
-  </div>
- </form>
- <div class="mute" id="msg" role="status"></div><button id="more" type="button" data-ru="+ Своя категория или счёт">+ Add category or account</button>
-</section>
 <section><div class="row"><h2 data-ru="Счета и карты" style="margin:0">Accounts</h2><button type="button" class="link-btn" id="editInit" data-ru="Нач. баланс">Initial balance</button></div><div id="accs" style="margin-top:6px"></div><button type="button" id="curOk" class="primary" hidden></button><details style="margin-top:8px"><summary class="mute" data-ru="Сверить остаток">Reconcile a balance</summary><div style="display:grid;gap:8px;margin-top:8px"><select id="recAcc" aria-label="Account"></select><input id="recAmt" inputmode="decimal" placeholder="Actual balance" data-ru-ph="Сколько на счёте на самом деле"><button type="button" id="rec" data-ru="Сверить">Reconcile</button><div class="mute" id="recMsg" role="status"></div></div></details></section>
 
 <section><h2 data-ru="Бюджет на месяц">Monthly budget</h2><input id="budget" type="text" inputmode="decimal" placeholder="Set a spending limit" data-ru-ph="Лимит расходов" disabled><div class="track"><i id="bar"></i></div><div class="mute" id="left"></div></section>
@@ -95,15 +95,15 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
  <div id="pie" role="img" aria-label="Pie chart of expenses by category" style="width:180px;height:180px;border-radius:50%;margin:0 auto 14px"></div>
  <div id="cats"></div>
 </section>
-<section><div class="row"><h2 data-ru="Записи">Entries</h2></div><input id="q" placeholder="Search category or note" data-ru-ph="Поиск по категории или заметке" style="width:100%"><button type="button" id="catClear" class="link-btn" hidden></button><div id="list"></div></section>
+<section><div class="row"><h2 data-ru="Записи">Entries</h2></div><input id="q" placeholder="Search category or note" data-ru-ph="Поиск по категории или заметке" style="width:100%"><button type="button" id="catClear" class="link-btn" hidden></button><div id="list"></div><div class="row" id="pager" hidden><button type="button" id="pgPrev" aria-label="Previous page">‹</button><span class="mute" id="pgInfo"></span><button type="button" id="pgNext" aria-label="Next page">›</button></div></section>
 <section><details id="menu"><summary style="cursor:pointer;font-weight:800" data-ru="⚙️ Меню: копии и настройки">⚙️ Menu: backup and settings</summary>
 <h2 data-ru="Начальный баланс по счетам" style="margin-top:14px">Initial balance by account</h2>
 <div class="mute" style="margin-bottom:8px" data-ru="Деньги, которые уже были на счетах до начала учёта. Не учитываются в доходах, расходах и бюджете.">Money already on your accounts before tracking started. Not counted in income, expenses, or budget.</div>
-<div id="initList"></div>
+<div id="initList"></div><button type="button" id="curOk2" class="primary" hidden></button>
 <button type="button" id="saveInit" style="margin-top:4px" data-ru="Сохранить начальный баланс">Save initial balance</button>
 <div class="mute" id="initMsg" role="status" style="margin-top:4px"></div>
 <h2 data-ru="Категории и счета" style="margin-top:16px">Categories and accounts</h2>
-<div style="display:grid;gap:8px"><select id="kind"><option value="acc" data-ru="Счёт или карта">Account or card</option><option value="out" data-ru="Категория расхода">Expense category</option><option value="in" data-ru="Категория дохода">Income category</option></select><input id="name" maxlength="30" placeholder="Name" data-ru-ph="Название"><select id="newCur" aria-label="Currency"><option>₽</option><option>Br</option><option>$</option><option>€</option><option>£</option><option>₺</option></select><button type="button" id="add" data-ru="Добавить">Add</button></div><div class="mute" id="mineMsg" role="status"></div><div id="mine" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+<div style="display:grid;gap:8px"><select id="kind"><option value="acc" data-ru="Счёт или карта">Account or card</option><option value="out" data-ru="Категория расхода">Expense category</option><option value="in" data-ru="Категория дохода">Income category</option></select><input id="name" maxlength="30" placeholder="Name" data-ru-ph="Название"><select id="newCur" aria-label="Currency"><option>₽</option><option>Br</option><option>$</option><option>€</option><option>£</option><option>₺</option></select><button type="button" id="add" data-ru="Добавить">Add</button></div><div class="mute" id="mineMsg" role="status"></div><div id="renBox" hidden style="display:grid;gap:8px;margin-top:8px"><input id="renName" maxlength="30"><button type="button" id="renOk" class="primary" data-ru="Переименовать">Rename</button></div><div id="mine" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
 <h2 data-ru="Резервная копия" style="margin-top:14px">Backup</h2><div class="mute" style="margin-bottom:8px" data-ru="Включает все записи, начальные балансы по счетам, бюджет, валюту, курсы и ваши категории.">Includes all entries, initial balances, budget, currency, exchange rates, and custom categories.</div><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="dl" data-ru="Сохранить в файл">Save to file</button><button type="button" id="csv" data-ru="Копировать CSV">Copy CSV</button></div>
 <textarea id="out" rows="4" readonly hidden style="width:100%;margin-top:8px"></textarea>
 <h2 data-ru="Восстановить из копии" style="margin-top:16px">Restore from backup</h2><label class="mute"><span data-ru="Из файла:">From a file:</span> <input type="file" id="file" accept=".csv,.txt,text/csv,text/plain" style="width:100%"></label><textarea id="paste" rows="4" placeholder="Paste your CSV copy here" data-ru-ph="Вставьте сюда CSV-копию" style="width:100%;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea><button type="button" id="imp" data-ru="Восстановить записи">Restore entries</button><div class="mute" id="impMsg" role="status"></div>
@@ -248,7 +248,10 @@ function renderOwn(){
    inp.placeholder='0 '+accCur(a);
    const v=initOf(a);
    inp.value=v!==0?v:'';
-   row.append(lbl,inp);
+   const sel=el('select');sel.ariaLabel=L('Account currency','Валюта счёта');
+   for(const k of Object.keys(DEFAULT_RATES))sel.add(new Option(k,k,false,k===accCur(a)));
+   sel.onchange=()=>{sel.blur();askCur(a,sel.value,'curOk2')};
+   row.append(lbl,inp,sel);
    return row;
   }));
  }
@@ -256,9 +259,11 @@ function renderOwn(){
  const builtin=k=>k==='in'?CATS.in:CATS.out.flatMap(g=>g[2]);
  const all=[...allAccounts().map(n=>['acc',n]),...['out','in'].flatMap(k=>[...new Set([...builtin(k),...((conf.cats||{})[k]||[])])].map(n=>[k,n]))];
  const titles={acc:L('Accounts','Счета'),out:L('Expense categories','Расходы'),in:L('Income categories','Доходы')};
- $('mine').replaceChildren(...['acc','out','in'].flatMap(k=>{const h=el('div','mute',titles[k]);h.style.width='100%';return[h,...all.filter(y=>y[0]===k).map(([_,n])=>{
+ $('mine').replaceChildren(...['acc','out','in'].flatMap(k=>{const h=el('div','mute',titles[k]);h.style.width='100%';return[h,...all.filter(y=>y[0]===k).flatMap(([_,n])=>{
   const off=hidden(k).includes(n),b=el('button','',C(n)+(off?' ↺':' ✕'));b.type='button';if(off)b.style.opacity='.5';
-  b.onclick=()=>{if(!off&&!b.dataset.sure){b.dataset.sure=1;b.textContent=L('Delete ','Удалить ')+C(n)+'?';return}toggle(k,n,off,all)};return b})]}));
+  b.onclick=()=>{if(!off&&!b.dataset.sure){b.dataset.sure=1;b.textContent=L('Delete ','Удалить ')+C(n)+'?';return}toggle(k,n,off,all)};
+  if(off||n==='Refund')return[b];const e=el('button','','✎');e.type='button';e.ariaLabel=L('Rename ','Переименовать ')+C(n);
+  e.onclick=()=>{ren={k,n};$('renBox').hidden=false;$('renBox').style.display='grid';$('renName').value=C(n);$('renName').focus()};return[b,e]})]}));
  const t=$('type').value;if(t!=='move'){const v=$('cat').value;fillCats();if([...$('cat').options].some(o=>o.value===v))$('cat').value=v;else if(v)$('cat').append(opt(v)),$('cat').value=v}
 }
 async function setOwn(kind,change){
@@ -278,10 +283,38 @@ async function toggle(k,n,off,all){
  if(await put('settings',{...conf,hidden:h}))render();
 }
 function alertMsg(t){$('mineMsg').textContent=t}
-let pending=null;
-function askCur(a,c){
- pending={a,c};const b=$('curOk');b.hidden=c===accCur(a);
+let pending=null,ren=null;
+async function rename(){
+ if($('save').disabled||!ren)return;
+ const {k,n}=ren,nn=$('renName').value.replace(/[,"]/g,' ').trim();
+ const base=k==='acc'?['Cash','Card']:k==='in'?CATS.in:CATS.out.flatMap(g=>g[2]);
+ const used=k==='acc'?allAccounts():[...base,...((conf.cats||{})[k]||[])];
+ if(!nn||nn===C(n))return closeRen();
+ if(used.some(y=>[y,C(y)].some(z=>z.toLowerCase()===nn.toLowerCase()))){$('mineMsg').textContent=L('This name is taken.','Такое название уже есть (возможно, среди удалённых).');return}
+ const swap=list=>[...list.filter(y=>y!==n),nn];
+ const h={acc:[],out:[],in:[],...conf.hidden};h[k]=h[k].filter(y=>y!==nn);if(base.includes(n))h[k]=[...h[k],n];
+ const next={...conf,hidden:h};
+ if(k==='acc'){
+  const initN={...conf.initN},init={...conf.init},accCur={...conf.accCur};
+  initN[nn]=initOf(n);delete initN[n];delete init[n];if(accCur[n])accCur[nn]=accCur[n];delete accCur[n];
+  Object.assign(next,{accs:swap(conf.accs||[]),initN,init,accCur});
+ }else next.cats={out:[],in:[],...conf.cats,[k]:swap((conf.cats||{})[k]||[])};
+ const changed=items.flatMap(x=>{const y={...x};delete y.id;let hit=false;
+  if(k==='acc'){if((x.acc||'Cash')===n){y.acc=nn;hit=true}if(x.to===n){y.to=nn;hit=true}}
+  else if(x.type===k&&x.cat===n){y.cat=nn;hit=true}
+  return hit?[[x.id,y]]:[]});
+ $('cancelEdit').click();catFilter=null;
+ if(!await put('settings',next))return;
+ for(const [id,y] of changed)if(!await put(id,y))return;
+ closeRen();render();
+}
+function closeRen(){ren=null;$('renBox').hidden=true;$('renBox').style.display='none';$('mineMsg').textContent=''}
+$('renOk').onclick=rename;closeRen();
+function askCur(a,c,btn='curOk'){
+ pending={a,c};$('curOk').hidden=$('curOk2').hidden=true;const b=$(btn);b.hidden=c===accCur(a);
+ const empty=!initOf(a)&&!items.some(x=>(x.acc||'Cash')===a||x.to===a);
  b.textContent=L(`Convert “${C(a)}” to ${c}`,`Пересчитать «${C(a)}» в ${c}`)+` (1 ${accCur(a)} = ${+(rateOf(accCur(a))/rateOf(c)).toFixed(4)} ${c})`;
+ if(empty&&c!==accCur(a)){b.hidden=true;$('curOk').onclick()}
 }
 async function put(id,data){
  try{
@@ -367,7 +400,8 @@ function getPeriodData(){
 const mTitle=d=>d.toLocaleDateString(loc(),{month:'long',year:'numeric'});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let chartTip=null,catFilter=null;
+let chartTip=null,catFilter=null,page=0,pageKey='';
+$('pgPrev').onclick=()=>{page--;render()};$('pgNext').onclick=()=>{page++;render()};
 function touchChart(e){
  const svg=$('chart').querySelector('svg');if(!svg||!chartTip)return;
  const x=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()).x;
@@ -511,8 +545,11 @@ function render(){
 
  $('catClear').hidden=!catFilter;$('catClear').textContent=catFilter?'✕ '+C(catFilter)+' · '+pLabel:'';
  const q=$('q').value.toLowerCase();
- const shown=(catFilter?rangeItems.filter(x=>x.type==='out'&&x.cat===catFilter):mine).filter(x=>(x.cat+' '+C(x.cat)+' '+(x.note||'')).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
- $('list').replaceChildren(...shown.map(x=>{
+ const shown=(catFilter?rangeItems.filter(x=>x.type==='out'&&x.cat===catFilter):mine).filter(x=>(x.cat+' '+C(x.cat)+' '+(x.note||'')).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
+ const key=[ym(view),q,catFilter,period].join('|');if(key!==pageKey){pageKey=key;page=0}
+ const pages=Math.max(1,Math.ceil(shown.length/10));page=Math.min(Math.max(page,0),pages-1);
+ $('pager').hidden=pages<2;$('pgInfo').textContent=L('Page ','Стр. ')+(page+1)+' / '+pages;$('pgPrev').disabled=!page;$('pgNext').disabled=page===pages-1;
+ $('list').replaceChildren(...shown.slice(page*10,page*10+10).map(x=>{
   const r=el('div','row item'),d=el('div'),ed=el('button','','✎'),del=el('button','','✕');
   ed.type=del.type='button';
   d.append(el('b','',x.type==='move'?C(x.acc)+' → '+C(x.to):C(x.cat)),el('div','mute',(x.date>today()?'⏳ ':'')+x.date+(x.type==='move'?'':', '+C(x.acc||'Cash'))+(x.note?', '+x.note:'')));
@@ -550,10 +587,11 @@ $('rec').onclick=async()=>{
  if(Math.abs(diff)<1){$('recMsg').textContent=L('Already matches.','Всё сходится.');return}
  if(await put(Date.now().toString(36)+'adj',{type:diff>0?'in':'out',amt:Math.round(Math.abs(diff)*r)/100,n:Math.abs(diff)/100,cat:'Adjustment',date:today(),note:'',acc:a})){$('recAmt').value='';$('recMsg').textContent=L('Adjustment added.','Корректировка добавлена.')}
 };
+$('curOk2').onclick=()=>$('curOk').onclick();
 $('curOk').onclick=async()=>{
  if($('save').disabled||!pending)return;
  const {a,c}=pending,k=rateOf(accCur(a))/rateOf(c),f=n=>Math.round(n*k*100)/100;
- $('curOk').hidden=true;pending=null;
+ $('curOk').hidden=$('curOk2').hidden=true;pending=null;
  const changed=items.filter(x=>(x.acc||'Cash')===a||x.to===a).map(x=>{const y={...x};delete y.id;if((x.acc||'Cash')===a)y.n=f(nat(x));if(x.to===a)y.nt=f(nat(x,true));return[x.id,y]});
  const next={...conf,accCur:{...conf.accCur,[a]:c},initN:{...conf.initN,[a]:f(initOf(a))}};
  for(const [id,y] of changed)if(!await put(id,y))return;
