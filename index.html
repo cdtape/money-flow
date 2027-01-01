@@ -27,12 +27,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
 #chartSummary .val{font-size:20px;font-weight:800}
 #chartSummary .sub{font-size:13px;color:var(--mute)}
 #chart{display:flex;gap:6px;height:155px;align-items:flex-end;overflow:hidden}
-.col .amt{font-size:9px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px;font-variant-numeric:tabular-nums}
-.col{flex:1;min-width:0;text-align:center;height:100%;display:flex;flex-direction:column;justify-content:flex-end}
-.col .mute{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 #chart{touch-action:pan-y;user-select:none;-webkit-user-select:none}#tip{min-height:20px;font-size:13px;font-weight:600;text-align:center}
-.pair{display:flex;gap:2px;align-items:flex-end;justify-content:center;height:115px}
-.pair i{width:42%;max-width:18px;border-radius:4px 4px 0 0;background:var(--in);transition:height .25s ease}.pair i+i{background:var(--out)}
 .track{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0 10px}.track i{display:block;height:100%;background:var(--acc);transition:width .25s ease}
 .item{border-top:1px solid var(--line);padding:8px 0}.item div{flex:1;min-width:0;overflow-wrap:anywhere}
 .item b,.row b{font-variant-numeric:tabular-nums}
@@ -44,6 +39,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
 .periods button.primary,.modes button.primary{background:var(--acc);color:var(--on)}
 .init-row{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
 .init-row input{width:130px;padding:6px 10px;text-align:right;font-variant-numeric:tabular-nums}
+.grp{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.grp>summary{cursor:pointer;font-weight:600;padding:4px 0}.grp[open]>summary{margin-bottom:10px}
 .link-btn{background:transparent;border:0;color:var(--acc);padding:4px 6px;font-size:13px;font-weight:600}
 </style></head><body><main>
 <div class="row"><h1>Money Flow</h1></div>
@@ -73,7 +69,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
   <button type="button" data-p="1y" data-ru="Год">1y</button>
   <button type="button" data-p="all" data-ru="Всё время">All</button>
  </div>
- <div class="modes"><button type="button" id="mBars" data-ru="Столбики">Bars</button><button type="button" id="mWave" data-ru="Волна доходов/расходов">Income/expense wave</button><button type="button" id="mBalance" data-ru="Общий баланс">Total balance</button></div>
+ <div class="modes"><button type="button" id="mWave" data-ru="Волна доходов/расходов">Income/expense wave</button><button type="button" id="mBalance" data-ru="Общий баланс">Total balance</button></div>
  <div id="chartSummary"></div>
  <div id="chart"></div>
  <div id="tip" role="status"></div>
@@ -84,7 +80,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
  <div class="row"><button type="button" id="prev" aria-label="Previous month">‹</button><h2 id="month" style="margin:0"></h2><button type="button" id="next" aria-label="Next month">›</button></div>
  <div class="mute" data-ru="Баланс за месяц">Balance for the month</div><div class="big" id="bal"></div>
  <div class="row"><b class="in" id="inc"></b><b class="out" id="exp"></b></div>
- <div class="mute" id="all" style="margin-top:4px"></div>
+ <div class="mute" id="rateSave"></div><div class="mute" id="all" style="margin-top:4px"></div>
 </section>
 <section><div class="row"><h2 data-ru="Счета и карты" style="margin:0">Accounts</h2><button type="button" class="link-btn" id="editInit" data-ru="Нач. баланс">Initial balance</button></div><div id="accs" style="margin-top:6px"></div><button type="button" id="curOk" class="primary" hidden></button><details style="margin-top:8px"><summary class="mute" data-ru="Сверить остаток">Reconcile a balance</summary><div style="display:grid;gap:8px;margin-top:8px"><select id="recAcc" aria-label="Account"></select><input id="recAmt" inputmode="decimal" placeholder="Actual balance" data-ru-ph="Сколько на счёте на самом деле"><button type="button" id="rec" data-ru="Сверить">Reconcile</button><div class="mute" id="recMsg" role="status"></div></div></details></section>
 
@@ -97,17 +93,17 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
 </section>
 <section><div class="row"><h2 data-ru="Записи">Entries</h2></div><input id="q" placeholder="Search category or note" data-ru-ph="Поиск по категории или заметке" style="width:100%"><button type="button" id="catClear" class="link-btn" hidden></button><div id="list"></div><div class="row" id="pager" hidden><button type="button" id="pgPrev" aria-label="Previous page">‹</button><span class="mute" id="pgInfo"></span><button type="button" id="pgNext" aria-label="Next page">›</button></div></section>
 <section><details id="menu"><summary style="cursor:pointer;font-weight:800" data-ru="⚙️ Меню: копии и настройки">⚙️ Menu: backup and settings</summary>
-<h2 data-ru="Начальный баланс по счетам" style="margin-top:14px">Initial balance by account</h2>
+<details class="grp" id="gInit"><summary data-ru="Начальный баланс по счетам">Initial balance by account</summary>
 <div class="mute" style="margin-bottom:8px" data-ru="Деньги, которые уже были на счетах до начала учёта. Не учитываются в доходах, расходах и бюджете.">Money already on your accounts before tracking started. Not counted in income, expenses, or budget.</div>
-<div id="initList"></div><button type="button" id="curOk2" class="primary" hidden></button>
+<div id="initList"></div>
 <button type="button" id="saveInit" style="margin-top:4px" data-ru="Сохранить начальный баланс">Save initial balance</button>
 <div class="mute" id="initMsg" role="status" style="margin-top:4px"></div>
-<h2 data-ru="Категории и счета" style="margin-top:16px">Categories and accounts</h2>
+</details><details class="grp" id="gCats"><summary data-ru="Категории и счета">Categories and accounts</summary>
 <div style="display:grid;gap:8px"><select id="kind"><option value="acc" data-ru="Счёт или карта">Account or card</option><option value="out" data-ru="Категория расхода">Expense category</option><option value="in" data-ru="Категория дохода">Income category</option></select><input id="name" maxlength="30" placeholder="Name" data-ru-ph="Название"><select id="newCur" aria-label="Currency"><option>₽</option><option>Br</option><option>$</option><option>€</option><option>£</option><option>₺</option></select><button type="button" id="add" data-ru="Добавить">Add</button></div><div class="mute" id="mineMsg" role="status"></div><div id="renBox" hidden style="display:grid;gap:8px;margin-top:8px"><input id="renName" maxlength="30"><button type="button" id="renOk" class="primary" data-ru="Переименовать">Rename</button></div><div id="mine" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
-<h2 data-ru="Резервная копия" style="margin-top:14px">Backup</h2><div class="mute" style="margin-bottom:8px" data-ru="Включает все записи, начальные балансы по счетам, бюджет, валюту, курсы и ваши категории.">Includes all entries, initial balances, budget, currency, exchange rates, and custom categories.</div><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="dl" data-ru="Сохранить в файл">Save to file</button><button type="button" id="csv" data-ru="Копировать CSV">Copy CSV</button></div>
+</details><details class="grp" id="gBackup"><summary data-ru="Резервная копия">Backup</summary><div class="mute" style="margin-bottom:8px" data-ru="Включает все записи, начальные балансы по счетам, бюджет, валюту, курсы и ваши категории.">Includes all entries, initial balances, budget, currency, exchange rates, and custom categories.</div><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="dl" data-ru="Сохранить в файл">Save to file</button><button type="button" id="csv" data-ru="Копировать CSV">Copy CSV</button></div>
 <textarea id="out" rows="4" readonly hidden style="width:100%;margin-top:8px"></textarea>
-<h2 data-ru="Восстановить из копии" style="margin-top:16px">Restore from backup</h2><label class="mute"><span data-ru="Из файла:">From a file:</span> <input type="file" id="file" accept=".csv,.txt,text/csv,text/plain" style="width:100%"></label><textarea id="paste" rows="4" placeholder="Paste your CSV copy here" data-ru-ph="Вставьте сюда CSV-копию" style="width:100%;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea><button type="button" id="imp" data-ru="Восстановить записи">Restore entries</button><div class="mute" id="impMsg" role="status"></div>
-<h2 data-ru="Настройки" style="margin-top:16px">Settings</h2>
+<h2 data-ru="Восстановить из копии" style="margin-top:16px;font-size:15px">Restore from backup</h2><label class="mute"><span data-ru="Из файла:">From a file:</span> <input type="file" id="file" accept=".csv,.txt,text/csv,text/plain" style="width:100%"></label><textarea id="paste" rows="4" placeholder="Paste your CSV copy here" data-ru-ph="Вставьте сюда CSV-копию" style="width:100%;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea><button type="button" id="imp" data-ru="Восстановить записи">Restore entries</button><div class="mute" id="impMsg" role="status"></div>
+</details><details class="grp" id="gSet"><summary data-ru="Настройки">Settings</summary>
 <div class="row" style="margin-bottom:8px"><span data-ru="Валюта отображения">Display currency</span><select id="cur" aria-label="Currency"><option value="₽">₽ (RUB)</option><option value="Br">Br (BYN)</option><option value="$">$ (USD)</option><option value="€">€ (EUR)</option><option value="£">£ (GBP)</option><option value="₺">₺ (TRY)</option></select></div>
 <div style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px">
  <div class="row" style="margin-bottom:6px"><b style="font-size:14px" data-ru="Курсы валют (₽ за 1 единицу)">Exchange rates (₽ per unit)</b><button type="button" id="updRates" style="padding:5px 10px;font-size:13px" data-ru="Обновить (ЦБ РФ)">Update (CBR)</button></div>
@@ -116,8 +112,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
  <div class="mute" id="ratesMsg" role="status"></div>
 </div>
 <div class="row"><span data-ru="Тема">Theme</span><select id="theme"><option value="" data-ru="Как в системе">System</option><option value="light" data-ru="Светлая">Light</option><option value="dark" data-ru="Тёмная">Dark</option></select></div>
-<div class="row" style="margin-top:8px"><span data-ru="Язык">Language</span><select id="lang"><option value="ru">Русский</option><option value="en">English</option></select></div></details></section>
-</main>
+<div class="row" style="margin-top:8px"><span data-ru="Язык">Language</span><select id="lang"><option value="ru">Русский</option><option value="en">English</option><option value="en">English</option></select></div></details></details></section>
 <script>
 const $=id=>document.getElementById(id);
 const DEFAULT_RATES={'₽':1,Br:28,'$':90,'€':98,'£':114,'₺':1.6};
@@ -139,6 +134,7 @@ const signed=x=>x.type==='in'?toCents(x.amt):x.type==='out'?-toCents(x.amt):0;
 const isRefund=x=>x.type==='in'&&x.cat==='Refund';
 const sum=(a,t)=>a.filter(x=>x.cat!=='Adjustment').reduce((s,x)=>isRefund(x)?(t==='out'?s-toCents(x.amt):s):x.type===t?s+toCents(x.amt):s,0)/100;
 const parseMoney=value=>{let s=String(value??'').trim().replace(/\s|\u00a0/g,'');if(!s)return NaN;if(/^-?[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/.test(s))return Number(s.replace(/[.,]/g,''));if(s.includes(',')&&s.includes('.')){if(s.lastIndexOf(',')>s.lastIndexOf('.'))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'')}else s=s.replace(',','.');return Number(s)};
+const parseRate=v=>Number(String(v).replace(/\s/g,'').replace(',','.'));
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 const pref=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}};
 const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -183,7 +179,7 @@ function applyLang(){
  const c=$('cat').value;fillCats();if(c)$('cat').value=c;
  labels();$('msg').textContent=$('impMsg').textContent=$('initMsg').textContent=$('ratesMsg').textContent='';$('csv').textContent=L('Copy CSV','Копировать CSV');
 }
-let mode='balance';try{const savedMode=localStorage.getItem('flowChartV2');if(['bars','wave','balance'].includes(savedMode))mode=savedMode}catch(e){}
+let mode='balance';try{const savedMode=localStorage.getItem('flowChartV2');if(savedMode==='wave'||savedMode==='bars')mode='wave'}catch(e){}
 function setMode(v){mode=v;try{localStorage.setItem('flowChartV2',v)}catch(e){}render()}
 function opt(c){const o=el('option','',C(c));o.value=c;return o}
 function fillCats(){
@@ -248,10 +244,7 @@ function renderOwn(){
    inp.placeholder='0 '+accCur(a);
    const v=initOf(a);
    inp.value=v!==0?v:'';
-   const sel=el('select');sel.ariaLabel=L('Account currency','Валюта счёта');
-   for(const k of Object.keys(DEFAULT_RATES))sel.add(new Option(k,k,false,k===accCur(a)));
-   sel.onchange=()=>{sel.blur();askCur(a,sel.value,'curOk2')};
-   row.append(lbl,inp,sel);
+   row.append(lbl,inp);
    return row;
   }));
  }
@@ -310,8 +303,8 @@ async function rename(){
 }
 function closeRen(){ren=null;$('renBox').hidden=true;$('renBox').style.display='none';$('mineMsg').textContent=''}
 $('renOk').onclick=rename;closeRen();
-function askCur(a,c,btn='curOk'){
- pending={a,c};$('curOk').hidden=$('curOk2').hidden=true;const b=$(btn);b.hidden=c===accCur(a);
+function askCur(a,c){
+ pending={a,c};const b=$('curOk');b.hidden=c===accCur(a);
  const empty=!initOf(a)&&!items.some(x=>(x.acc||'Cash')===a||x.to===a);
  b.textContent=L(`Convert “${C(a)}” to ${c}`,`Пересчитать «${C(a)}» в ${c}`)+` (1 ${accCur(a)} = ${+(rateOf(accCur(a))/rateOf(c)).toFixed(4)} ${c})`;
  if(empty&&c!==accCur(a)){b.hidden=true;$('curOk').onclick()}
@@ -419,11 +412,12 @@ function render(){
  labels();
  $('cur').value=conf.cur||'₽';
  $('month').textContent=mTitle(view);
- $('bal').textContent=money(i-o);$('inc').textContent=L('Income ','Доходы ')+money(i);$('exp').textContent=L('Expenses ','Расходы ')+money(o);
+ $('bal').textContent=(conf.cur==='₽'?'':'≈ ')+money(i-o);
+ $('rateSave').textContent=i>0?L('Savings rate: ','Норма сбережений: ')+Math.round((i-o)/i*100)+'%':'';$('inc').textContent=L('Income ','Доходы ')+money(i);$('exp').textContent=L('Expenses ','Расходы ')+money(o);
  const initTot=totalInit();
  const done=items.filter(x=>x.date<=today()),planned=items.filter(x=>x.date>today()).reduce((v,x)=>v+signed(x),0)/100;
  const allBal=worth(today());
- $('all').textContent=L('All-time balance: ','Баланс за всё время: ')+money(allBal)+(initTot!==0?' ('+L('incl. initial ','в т.ч. нач. ')+money(initTot)+')':'')+(planned?L(' · Planned: ',' · Запланировано: ')+money(planned):'')+(i>0?L(' · Savings rate: ',' · Норма сбережений: ')+Math.round((i-o)/i*100)+'%':'');
+ $('all').textContent=L('All-time balance: ','Баланс за всё время: ')+money(allBal)+(initTot!==0?' ('+L('incl. initial ','в т.ч. нач. ')+money(initTot)+')':'')+(planned?L(' · Planned: ',' · Запланировано: ')+money(planned):'');
 
  document.querySelectorAll('#periods button').forEach(b=>{b.className=b.dataset.p===period?'primary':''});
  const pLabel=L(PERIOD_NAMES[period][0],PERIOD_NAMES[period][1]);
@@ -431,25 +425,10 @@ function render(){
  const {buckets,rangeItems}=getPeriodData();
  const max=Math.max(1,...buckets.flatMap(s=>[s.i,s.o]));
  $('chartTitle').textContent=mode==='balance'?L('Total balance — ','Общий баланс — ')+pLabel:L('Cash flow — ','Доходы и расходы — ')+pLabel;
- $('mBars').className=mode==='bars'?'primary':'';$('mWave').className=mode==='wave'?'primary':'';$('mBalance').className=mode==='balance'?'primary':'';
+ $('mWave').className=mode==='wave'?'primary':'';$('mBalance').className=mode==='balance'?'primary':'';
  const pInc=sum(rangeItems,'in'),pExp=sum(rangeItems,'out'),pNet=pInc-pExp;
- if(mode==='bars'||mode==='wave'){
+ if(mode==='wave'){
   $('chartSummary').innerHTML=`<span class="val" style="color:${pNet>=0?'var(--in)':'var(--out)'}">${pNet>=0?'+':''}${esc(money(pNet))}</span><span class="sub"><span class="in">${esc(L('Income ','Доходы '))}${esc(money(pInc))}</span> · <span class="out">${esc(L('Expenses ','Расходы '))}${esc(money(pExp))}</span></span>`;
- }
- $('chart').title='';
- if(mode==='bars'){
-  const maxColVal=Math.max(1,...buckets.flatMap(s=>[s.i,s.o]));
-  $('chart').replaceChildren(...buckets.map(s=>{
-   const c=el('div','col'),p=el('div','pair');
-   c.title=(s.title?s.title+': ':'')+L('Income ','Доходы ')+money(s.i)+', '+L('expenses ','расходы ')+money(s.o);
-   const topVal=Math.max(s.i,s.o);
-   const showAmt=buckets.length<=8;
-   const amt=el('div','amt',showAmt?(topVal>0?shortMoney(topVal):'0'):'');
-   amt.style.color=s.i>=s.o&&s.i>0?'var(--in)':s.o>0?'var(--out)':'var(--mute)';
-   if(!showAmt)amt.style.visibility='hidden';
-   for(const v of[s.i,s.o]){const b=el('i');b.style.height=(v/maxColVal*100)+'%';p.append(b)}
-   c.append(amt,p,el('div','mute',s.lbl));return c;
-  }));
  }
  if(mode==='wave'){
   const n=buckets.length;
@@ -461,20 +440,14 @@ function render(){
   const grid=gridVals.map(v=>`<line x1="${padL}" y1="${Y(v)}" x2="${W-padR}" y2="${Y(v)}" style="stroke:var(--line);stroke-dasharray:${v===0?'none':'2 3'};stroke-width:1"/><text x="${padL-4}" y="${Y(v)+3}" text-anchor="end" style="fill:var(--mute);font-size:9px">${esc(shortMoney(v))}</text>`).join('');
   const step=Math.max(1,Math.ceil(n/7));
   const wave=(f,c)=>{
-   if(n===1){
-    const val=buckets[0][f];
-    return `<circle cx="${X(0)}" cy="${Y(val)}" r="4" style="fill:var(${c})"><title>${esc(buckets[0].title)}: ${esc(money(val))}</title></circle><text x="${X(0)}" y="${Y(val)-7}" text-anchor="middle" style="fill:var(${c});font-size:9px;font-weight:600">${esc(shortMoney(val))}</text>`;
-   }
+   if(n===1)return `<circle cx="${X(0)}" cy="${Y(buckets[0][f])}" r="4" style="fill:var(${c})"/>`;
    const d=buckets.map((s,k)=>{
     if(!k)return `M${X(0)} ${Y(s[f])}`;
     const mid=(X(k)-X(k-1))/2;
     return `C${X(k)-mid} ${Y(buckets[k-1][f])} ${X(k)-mid} ${Y(s[f])} ${X(k)} ${Y(s[f])}`;
    }).join('');
    const pts=buckets.map((s,k)=>{
-    const showLbl=(k%step===0||k===n-1)&&s[f]>0;
-    const anchor=k===0?'start':k===n-1?'end':'middle';
-    const lbl=showLbl?`<text x="${X(k)}" y="${Math.max(9,Y(s[f])-6)}" text-anchor="${anchor}" style="fill:var(${c});font-size:8.5px;font-weight:600">${esc(shortMoney(s[f]))}</text>`:'';
-    return `<circle cx="${X(k)}" cy="${Y(s[f])}" r="3" style="fill:var(${c})"><title>${esc(s.title)}: ${esc(money(s[f]))}</title></circle>${lbl}`;
+    return `<circle cx="${X(k)}" cy="${Y(s[f])}" r="3" style="fill:var(${c})"><title>${esc(s.title)}: ${esc(money(s[f]))}</title></circle>`;
    }).join('');
    return `<path d="${d}L${X(n-1)} ${top+chartH}L${X(0)} ${top+chartH}Z" style="fill:var(${c});opacity:.16"/><path d="${d}" style="fill:none;stroke:var(${c});stroke-width:2.5"/>${pts}`;
   };
@@ -507,10 +480,7 @@ function render(){
   const step=Math.max(1,Math.ceil(points.length/7));
   const labelsSvg=points.map((p,k)=>(k%step===0||k===points.length-1)?`<text x="${X(k)}" y="${H-6}" text-anchor="${k===0?'start':k===points.length-1?'end':'middle'}" style="fill:var(--mute);font-size:10px">${esc(p.lbl)}</text>`:'').join('');
   const dots=points.map((p,k)=>{
-   const showLbl=k%step===0||k===points.length-1;
-   const anchor=k===0?'start':k===points.length-1?'end':'middle';
-   const lbl=showLbl?`<text x="${X(k)}" y="${Math.max(10,Y(p.value)-7)}" text-anchor="${anchor}" style="fill:var(--ink);font-size:9px;font-weight:600">${esc(shortMoney(p.value))}</text>`:'';
-   return `<circle cx="${X(k)}" cy="${Y(p.value)}" r="3.2" style="fill:var(--acc)"><title>${esc(p.title)}: ${esc(money(p.value))}</title></circle>${lbl}`;
+   return `<circle cx="${X(k)}" cy="${Y(p.value)}" r="3.2" style="fill:var(--acc)"><title>${esc(p.title)}: ${esc(money(p.value))}</title></circle>`;
   }).join('');
   chartTip=points.map((p,k)=>({x:X(k),text:`${p.title}: ${money(p.value)}`}));
   $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" role="img" aria-label="${esc(L('Total balance over time','Изменение общего баланса во времени'))}">${grid}${zeroLine}<path d="${area}" style="fill:var(--acc);opacity:.16"/><path d="${path}" style="fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"/>${dots}${labelsSvg}</svg>`;
@@ -525,7 +495,8 @@ function render(){
  // Expense pie chart respects selected period & sums in integer cents
  const pOutCents=rangeItems.filter(x=>x.type==='out'&&x.cat!=='Adjustment').reduce((s,x)=>s+toCents(x.amt),0);
  const pOut=pOutCents/100;
- $('pieSub').textContent=L('Period: ','Период: ')+pLabel;
+ const back=rangeItems.filter(isRefund).reduce((s,x)=>s+toCents(x.amt),0)/100;
+ $('pieSub').textContent=L('Period: ','Период: ')+pLabel+(back?L(' · Refunds: ',' · Возвраты: ')+money(back)+L(' · Net: ',' · Расходы за вычетом возвратов: ')+money(pOut-back):'');
  $('pieTotal').textContent=pOut?money(pOut):'';
  const byCents={};rangeItems.filter(x=>x.type==='out'&&x.cat!=='Adjustment').forEach(x=>byCents[x.cat]=(byCents[x.cat]||0)+toCents(x.amt));
  const sortedBy=Object.entries(byCents).sort((a,b)=>b[1]-a[1]).map(([c,v])=>[c,v/100]);
@@ -545,7 +516,7 @@ function render(){
 
  $('catClear').hidden=!catFilter;$('catClear').textContent=catFilter?'✕ '+C(catFilter)+' · '+pLabel:'';
  const q=$('q').value.toLowerCase();
- const shown=(catFilter?rangeItems.filter(x=>x.type==='out'&&x.cat===catFilter):mine).filter(x=>(x.cat+' '+C(x.cat)+' '+(x.note||'')).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
+ const shown=(catFilter?rangeItems.filter(x=>x.type==='out'&&x.cat===catFilter):q?items:mine).filter(x=>(x.cat+' '+C(x.cat)+' '+(x.note||'')).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
  const key=[ym(view),q,catFilter,period].join('|');if(key!==pageKey){pageKey=key;page=0}
  const pages=Math.max(1,Math.ceil(shown.length/10));page=Math.min(Math.max(page,0),pages-1);
  $('pager').hidden=pages<2;$('pgInfo').textContent=L('Page ','Стр. ')+(page+1)+' / '+pages;$('pgPrev').disabled=!page;$('pgNext').disabled=page===pages-1;
@@ -587,11 +558,10 @@ $('rec').onclick=async()=>{
  if(Math.abs(diff)<1){$('recMsg').textContent=L('Already matches.','Всё сходится.');return}
  if(await put(Date.now().toString(36)+'adj',{type:diff>0?'in':'out',amt:Math.round(Math.abs(diff)*r)/100,n:Math.abs(diff)/100,cat:'Adjustment',date:today(),note:'',acc:a})){$('recAmt').value='';$('recMsg').textContent=L('Adjustment added.','Корректировка добавлена.')}
 };
-$('curOk2').onclick=()=>$('curOk').onclick();
 $('curOk').onclick=async()=>{
  if($('save').disabled||!pending)return;
  const {a,c}=pending,k=rateOf(accCur(a))/rateOf(c),f=n=>Math.round(n*k*100)/100;
- $('curOk').hidden=$('curOk2').hidden=true;pending=null;
+ $('curOk').hidden=true;pending=null;
  const changed=items.filter(x=>(x.acc||'Cash')===a||x.to===a).map(x=>{const y={...x};delete y.id;if((x.acc||'Cash')===a)y.n=f(nat(x));if(x.to===a)y.nt=f(nat(x,true));return[x.id,y]});
  const next={...conf,accCur:{...conf.accCur,[a]:c},initN:{...conf.initN,[a]:f(initOf(a))}};
  for(const [id,y] of changed)if(!await put(id,y))return;
@@ -610,7 +580,7 @@ $('saveInit').onclick=async()=>{
  }
 };
 $('editInit').onclick=()=>{
- $('menu').open=true;
+ $('menu').open=$('gInit').open=true;
  $('initList').scrollIntoView({block:'center'});
  const first=$('initList').querySelector('input');
  if(first)first.focus();
@@ -621,7 +591,7 @@ $('periods').onclick=e=>{
 };
 $('f').onsubmit=async e=>{e.preventDefault();
  const amount=parseMoney($('amt').value);if(!(amount>0)){$('msg').textContent=L('Enter an amount greater than zero.','Введите сумму больше нуля.');$('amt').focus();return}
- const acc=$('acc').value,c=accCur(acc),rate=c==='₽'?1:parseMoney($('rate').value);
+ const acc=$('acc').value,c=accCur(acc),rate=c==='₽'?1:parseRate($('rate').value);
  if(!(rate>0)){$('msg').textContent=L('Enter the rate.','Введите курс.');return}
  const rub=Math.round(amount*rate*100)/100;
  const data={type:$('type').value,amt:rub,cat:$('cat').value,date:$('date').value,note:$('note').value.trim(),acc,...(c!=='₽'?{n:amount}:{})};
@@ -636,10 +606,14 @@ $('f').onsubmit=async e=>{e.preventDefault();
  if(await put(id,data)){view=new Date(data.date+'T00:00');view.setDate(1);editing=null;$('amt').value=$('amt2').value=$('note').value='';$('rate').dataset.acc='';labels();$('msg').textContent=L('Saved.','Сохранено.');render()}
  $('save').disabled=false;labels();
 };
-$('mBars').onclick=()=>setMode('bars');$('mWave').onclick=()=>setMode('wave');$('mBalance').onclick=()=>setMode('balance');
+$('mWave').onclick=()=>setMode('wave');$('mBalance').onclick=()=>setMode('balance');
 $('type').onchange=()=>{fillCats();labels()};
-$('more').onclick=()=>{const d=$('name').closest('details');d.open=true;$('name').scrollIntoView({block:'center'});$('name').focus()};
+$('more').onclick=()=>{$('menu').open=$('gCats').open=true;$('name').scrollIntoView({block:'center'});$('name').focus()};
 $('add').onclick=async()=>{const n=$('name').value.replace(/[,"]/g,' ').trim();const k=$('kind').value;if(!n)return;
+ const known=k==='acc'?allAccounts():[...(k==='in'?CATS.in:CATS.out.flatMap(g=>g[2])),...((conf.cats||{})[k]||[])];
+ const same=known.find(y=>[y,C(y),RU[y]||y].some(z=>z.toLowerCase()===n.toLowerCase()));
+ if(same){if(!hidden(k).includes(same)){alertMsg(L('This name is taken.','Такое название уже есть.'));return}
+  if(await put('settings',{...conf,hidden:{...conf.hidden,[k]:hidden(k).filter(y=>y!==same)}})){$('name').value='';render()}return}
  if(k==='acc'&&!allAccounts().includes(n)&&!await put('settings',{...conf,accCur:{...conf.accCur,[n]:$('newCur').value}}))return;
  if(hidden(k).includes(n))await put('settings',{...conf,hidden:{...conf.hidden,[k]:hidden(k).filter(y=>y!==n)}});
  if(await setOwn(k,a=>a.includes(n)?a:[...a,n]))$('name').value=''};$('q').oninput=()=>{catFilter=null;render()};$('catClear').onclick=()=>{catFilter=null;render()};
@@ -668,8 +642,8 @@ $('updRates').onclick=async()=>{
  }
 };
 const csvText=()=>[
- 'date,type,category,amount,note,account,to,native,native_to',
- ...items.map(x=>[x.date,{in:'income',out:'expense',move:'transfer'}[x.type],x.cat,x.amt,'"'+(x.note||'').replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"',x.acc||'Cash',x.to||'',x.n??'',x.nt??''].join(',')),
+ 'date,type,category,amount,note,account,to,native,native_to,id',
+ ...items.map(x=>[x.date,{in:'income',out:'expense',move:'transfer'}[x.type],x.cat,x.amt,'"'+(x.note||'').replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"',x.acc||'Cash',x.to||'',x.n??'',x.nt??'',x.id].join(',')),
  '#SETTINGS:'+JSON.stringify({cur:conf.cur||'₽',budget:conf.budget||0,init:conf.init||{},rates:{...DEFAULT_RATES,...(conf.rates||{})},accs:conf.accs||[],cats:conf.cats||{out:[],in:[]},accCur:conf.accCur||{},initN:conf.initN||{},hidden:conf.hidden||{}})
 ].join('\n');
 $('csv').onclick=async()=>{
@@ -678,7 +652,7 @@ $('csv').onclick=async()=>{
  try{await navigator.clipboard.writeText(o.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(x){}}
  $('csv').textContent=ok?L('Copied','Скопировано'):L('Select the text below and copy it','Выделите текст ниже и скопируйте');
 };
-$('dl').hidden=!!window.claude;
+$('dl').hidden=$('updRates').hidden=!!window.claude;
 $('dl').onclick=()=>{
  const url=URL.createObjectURL(new Blob(['\ufeff'+csvText()],{type:'text/csv'}));
  const a=document.createElement('a');a.href=url;a.download='money-flow-'+today()+'.csv';
@@ -718,12 +692,13 @@ $('imp').onclick=async()=>{
    }catch(e){bad++}
    continue;
   }
-  const m=line.match(/^(\d{4}-\d\d-\d\d),(income|expense|transfer),([^,]+),([\d.]+),"(.*)"(?:,([^,]*),([^,]*))?(?:,([\d.]*),([\d.]*))?$/);
+  const m=line.match(/^(\d{4}-\d\d-\d\d),(income|expense|transfer),([^,]+),([\d.]+),"(.*)"(?:,([^,]*),([^,]*))?(?:,([\d.]*),([\d.]*))?(?:,([A-Za-z0-9_-]+))?$/);
   if(!m||!(+m[4]>0)){bad++;continue}
   const data={date:m[1],type:{income:'in',expense:'out',transfer:'move'}[m[2]],acc:m[6]||'Cash',...(m[7]?{to:m[7]}:{}),cat:m[3],amt:+m[4],...(m[8]?{n:+m[8]}:{}),...(m[9]?{nt:+m[9]}:{}),note:m[5].replace(/""/g,'"').replace(/^'(?=[=+\-@])/,'')};
-  const k=key(data);
+  const k=key(data),old=m[10]&&items.find(x=>x.id===m[10]);
+  if(old){const ok=key(old);if(have[ok])have[ok]--;skipped++;continue}
   if(have[k]){have[k]--;skipped++;continue}
-  if(!await put(Date.now().toString(36)+Math.random().toString(36).slice(2,8),data))break;
+  if(!await put(m[10]||Date.now().toString(36)+Math.random().toString(36).slice(2,8),data))break;
   added++;$('impMsg').textContent=L('Restoring… ','Восстановление… ')+added;
  }
  $('imp').disabled=false;render();
